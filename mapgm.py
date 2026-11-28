@@ -1,15 +1,23 @@
 import streamlit as st
 import folium
+from folium.plugins import MiniMap, Fullscreen
 from streamlit_folium import st_folium
 import math
 import random
+import time
 
-# Page setup
-st.set_page_config(page_title="SST Map Master", page_icon="🗺️", layout="centered")
+# --- Page Setup ---
+st.set_page_config(page_title="SST Map Master", page_icon="🗺️", layout="wide")
 
-# --- Haversine Distance (Calculates km between two coordinates) ---
+# --- Developer Info Sidebar ---
+st.sidebar.title("👨‍💻 Developer Info")
+st.sidebar.write("**Name:** Trimbakesh")
+st.sidebar.write("**School:** PM SHRI KV BBK")
+st.sidebar.info("Built for Class 10 SST Board Exam Preparation. Good luck!")
+
+# --- Distance Calculator ---
 def get_distance(lat1, lon1, lat2, lon2):
-    R = 6371  # Earth radius in km
+    R = 6371
     dlat = math.radians(lat2 - lat1)
     dlon = math.radians(lon2 - lon1)
     a = math.sin(dlat/2)**2 + math.cos(math.radians(lat1))*math.cos(math.radians(lat2))*math.sin(dlon/2)**2
@@ -18,7 +26,6 @@ def get_distance(lat1, lon1, lat2, lon2):
 
 # --- Complete Class 10 SST Syllabus Locations ---
 LOCATIONS = [
-    # --- HISTORY ---
     {"name": "History: Amritsar (Jallianwala Bagh incident)", "lat": 31.6340, "lon": 74.8723},
     {"name": "History: Chauri Chaura (Calling off Non-Cooperation)", "lat": 26.6427, "lon": 83.5855},
     {"name": "History: Dandi (Civil Disobedience Movement)", "lat": 20.8872, "lon": 72.8420},
@@ -28,8 +35,6 @@ LOCATIONS = [
     {"name": "History: Nagpur (INC Session Dec 1920)", "lat": 21.1458, "lon": 79.0882},
     {"name": "History: Madras (INC Session 1927)", "lat": 13.0827, "lon": 80.2707},
     {"name": "History: Calcutta (INC Session Sep 1920)", "lat": 22.5726, "lon": 88.3639},
-
-    # --- GEOGRAPHY ---
     {"name": "Dam: Salal", "lat": 33.1517, "lon": 74.8055},
     {"name": "Dam: Bhakra Nangal", "lat": 31.4093, "lon": 76.3204},
     {"name": "Dam: Tehri", "lat": 30.3789, "lon": 78.4800},
@@ -103,42 +108,74 @@ if "game_started" not in st.session_state:
     st.session_state.q_list = []
     st.session_state.idx = 0
     st.session_state.score = 0
+    st.session_state.p1_score = 0
+    st.session_state.p2_score = 0
+    st.session_state.current_player = 1
     st.session_state.guessed = False
+    st.session_state.pending_lat = None
+    st.session_state.pending_lon = None
     st.session_state.guess_lat = None
     st.session_state.guess_lon = None
+    st.session_state.start_time = 0
 
 def next_q():
     st.session_state.idx += 1
     st.session_state.guessed = False
+    st.session_state.pending_lat = None
+    st.session_state.pending_lon = None
     st.session_state.guess_lat = None
     st.session_state.guess_lon = None
+    st.session_state.start_time = time.time()
+    
+    if st.session_state.game_mode == "Local VS (Pass & Play)":
+        st.session_state.current_player = 2 if st.session_state.current_player == 1 else 1
 
 def reset_game():
     st.session_state.game_started = False
     st.session_state.guessed = False
+    st.session_state.pending_lat = None
+    st.session_state.pending_lon = None
+
+def lock_location():
+    st.session_state.guess_lat = st.session_state.pending_lat
+    st.session_state.guess_lon = st.session_state.pending_lon
+    st.session_state.guessed = True
 
 st.title("🗺️ Class 10 SST Map Master")
 
-# --- Startup Screen / Category Filter ---
+# --- Startup Screen / Main Menu ---
 if not st.session_state.game_started:
-    st.write("### Welcome! Choose your practice mode:")
-    mode = st.radio("Select Syllabus Area:", ["All Topics (Mixed)", "History Only", "Geography Only"])
+    st.write("### Welcome! Configure your game:")
     
-    st.write("Click on the map to plot the syllabus location. The closer you are, the higher your score!")
+    col1, col2 = st.columns(2)
+    with col1:
+        syllabus_area = st.selectbox("Select Syllabus Area:", ["All Topics (Mixed)", "History Only", "Geography Only"])
+    with col2:
+        game_mode = st.selectbox("Select Game Mode:", ["Standard (5 Questions)", "Unlimited Practice", "Time Attack (15s limit)", "Local VS (Pass & Play)"])
     
-    if st.button("Start Game", type="primary"):
-        # Filter the location pool based on user selection
-        if mode == "History Only":
+    if st.button("Start Game", type="primary", use_container_width=True):
+        st.session_state.game_mode = game_mode
+        
+        if syllabus_area == "History Only":
             pool = [loc for loc in LOCATIONS if loc["name"].startswith("History")]
-        elif mode == "Geography Only":
+        elif syllabus_area == "Geography Only":
             pool = [loc for loc in LOCATIONS if not loc["name"].startswith("History")]
         else:
             pool = LOCATIONS
             
-        # Select 5 random questions from the filtered pool
-        st.session_state.q_list = random.sample(pool, min(5, len(pool)))
+        if game_mode == "Unlimited Practice":
+            st.session_state.q_list = random.sample(pool, len(pool))
+        elif game_mode == "Local VS (Pass & Play)":
+            st.session_state.q_list = random.sample(pool, min(10, len(pool)))
+        else:
+            st.session_state.q_list = random.sample(pool, min(5, len(pool)))
+            
         st.session_state.idx = 0
         st.session_state.score = 0
+        st.session_state.p1_score = 0
+        st.session_state.p2_score = 0
+        st.session_state.current_player = 1
+        st.session_state.start_time = time.time()
         st.session_state.game_started = True
         st.rerun()
 
@@ -146,64 +183,123 @@ if not st.session_state.game_started:
 else:
     if st.session_state.idx < len(st.session_state.q_list):
         current_loc = st.session_state.q_list[st.session_state.idx]
+        mode = st.session_state.game_mode
         
         col1, col2 = st.columns([3, 1])
         with col1:
-            st.subheader(f"Question {st.session_state.idx + 1} of {len(st.session_state.q_list)}")
+            if mode == "Local VS (Pass & Play)":
+                player_color = "🔵" if st.session_state.current_player == 1 else "🔴"
+                st.subheader(f"Round {(st.session_state.idx // 2) + 1} of 5 - {player_color} Player {st.session_state.current_player}'s Turn")
+            elif mode == "Unlimited Practice":
+                st.subheader(f"Question {st.session_state.idx + 1}")
+            else:
+                st.subheader(f"Question {st.session_state.idx + 1} of {len(st.session_state.q_list)}")
+                
             st.markdown(f"### 📍 Find: **{current_loc['name']}**")
+            
         with col2:
-            st.markdown(f"### Score: {st.session_state.score}")
+            if mode == "Local VS (Pass & Play)":
+                st.markdown(f"**P1 Score:** {st.session_state.p1_score}")
+                st.markdown(f"**P2 Score:** {st.session_state.p2_score}")
+            else:
+                st.markdown(f"### Score: {st.session_state.score}")
         
-        # Initialize the map of India
+        # UI for Locking the Location
+        if st.session_state.pending_lat and not st.session_state.guessed:
+            st.warning("📍 Point selected! Click below to confirm.")
+            st.button("🔒 Lock Location", on_click=lock_location, type="primary", use_container_width=True)
+        elif not st.session_state.guessed:
+            st.info("Click anywhere on the map to place your pointer.")
+
+        # --- Enhanced Map Logic ---
+        # Base map setup
         m = folium.Map(location=[22.0, 79.0], zoom_start=4.5, min_zoom=4)
         
-        # If the user has made a guess, show the results on the map
+        # Add cool plugins
+        Fullscreen(position='topleft').add_to(m)
+        MiniMap(toggle_display=True, position='bottomright').add_to(m)
+        
+        # Add layer control for Satellite vs Street Map
+        folium.TileLayer(
+            'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
+            attr='Esri',
+            name='Satellite View'
+        ).add_to(m)
+        folium.LayerControl().add_to(m)
+        
+        # Show pending pointer if user clicked but hasn't locked
+        if st.session_state.pending_lat and not st.session_state.guessed:
+            folium.Marker(
+                (st.session_state.pending_lat, st.session_state.pending_lon), 
+                tooltip="Pending Guess", 
+                icon=folium.Icon(color="blue", icon="pushpin")
+            ).add_to(m)
+        
+        # Show final results if locked
         if st.session_state.guessed:
             actual_coords = (current_loc['lat'], current_loc['lon'])
             guess_coords = (st.session_state.guess_lat, st.session_state.guess_lon)
             
             folium.Marker(actual_coords, tooltip="Correct Location", icon=folium.Icon(color="green", icon="check")).add_to(m)
-            folium.Marker(guess_coords, tooltip="Your Guess", icon=folium.Icon(color="red", icon="remove")).add_to(m)
+            folium.Marker(guess_coords, tooltip="Your Locked Guess", icon=folium.Icon(color="red", icon="remove")).add_to(m)
             folium.PolyLine([actual_coords, guess_coords], color="blue", weight=2, dash_array="5").add_to(m)
         
         # Render the map
-        map_data = st_folium(m, width=700, height=500, key=f"map_{st.session_state.idx}_{st.session_state.guessed}")
+        map_data = st_folium(m, width=1200, height=600, key=f"map_{st.session_state.idx}_{st.session_state.guessed}")
         
-        # Handle user clicking the map
+        # Handle map clicks for the pointer
         if map_data and map_data.get("last_clicked") and not st.session_state.guessed:
-            st.session_state.guess_lat = map_data["last_clicked"]["lat"]
-            st.session_state.guess_lon = map_data["last_clicked"]["lng"]
-            st.session_state.guessed = True
-            st.rerun()
+            new_lat = map_data["last_clicked"]["lat"]
+            new_lon = map_data["last_clicked"]["lng"]
+            
+            # If the user clicked a new spot, update the pending coordinates and refresh
+            if st.session_state.pending_lat != new_lat or st.session_state.pending_lon != new_lon:
+                st.session_state.pending_lat = new_lat
+                st.session_state.pending_lon = new_lon
+                st.rerun()
 
-        # Calculate score after a guess
+        # Scoring Logic (Happens after pressing the Lock button)
         if st.session_state.guessed:
+            time_taken = time.time() - st.session_state.start_time
             dist = get_distance(st.session_state.guess_lat, st.session_state.guess_lon, current_loc['lat'], current_loc['lon'])
             
-            # Scoring logic based on proximity
             pts = 0
             if dist < 50: pts = 100
             elif dist < 150: pts = 80
             elif dist < 300: pts = 50
             elif dist < 500: pts = 20
             
-            st.session_state.score += pts
+            if mode == "Time Attack (15s limit)":
+                if time_taken > 15:
+                    pts = 0
+                    st.error(f"⏰ Time's up! You took {time_taken:.1f} seconds. (0 points)")
+                else:
+                    st.success(f"⚡ Fast! You answered in {time_taken:.1f} seconds.")
             
-            st.info(f"You were **{int(dist)} km** away! You earned **{pts} points**.")
+            if mode == "Local VS (Pass & Play)":
+                if st.session_state.current_player == 1:
+                    st.session_state.p1_score += pts
+                else:
+                    st.session_state.p2_score += pts
+            else:
+                st.session_state.score += pts
+            
+            st.info(f"You were **{int(dist)} km** away! Earned **{pts} points**.")
             st.button("Next Question", on_click=next_q, type="primary")
 
     else:
-        # End of game screen
         st.balloons()
-        max_score = len(st.session_state.q_list) * 100
-        st.success(f"🎉 Game Over! Final Score: {st.session_state.score} / {max_score}")
-        
-        percentage = (st.session_state.score / max_score) * 100
-        if percentage >= 80:
-            st.write("🔥 You are a Map Master! Board exams stand no chance.")
-        elif percentage >= 50:
-            st.write("👍 Good job! Just a little more practice needed.")
+        if st.session_state.game_mode == "Local VS (Pass & Play)":
+            st.success("🎉 Game Over!")
+            st.write(f"### Player 1: {st.session_state.p1_score} | Player 2: {st.session_state.p2_score}")
+            if st.session_state.p1_score > st.session_state.p2_score:
+                st.write("## 🔵 Player 1 Wins!")
+            elif st.session_state.p2_score > st.session_state.p1_score:
+                st.write("## 🔴 Player 2 Wins!")
+            else:
+                st.write("## 🤝 It's a Tie!")
         else:
-            st.write("📚 Keep practicing your syllabus maps!")
+            max_score = len(st.session_state.q_list) * 100
+            st.success(f"🎉 Game Over! Final Score: {st.session_state.score} / {max_score}")
             
         st.button("Return to Main Menu", on_click=reset_game)
