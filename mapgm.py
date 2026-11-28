@@ -10,9 +10,9 @@ import time
 st.set_page_config(page_title="SST Map Master", page_icon="🗺️", layout="wide")
 
 st.sidebar.title("👨‍💻 Developer Info")
-st.sidebar.write("**Name:** Trimbakesh")
+st.sidebar.write("**Name:** Trimbakesh  aka BHAU")
 st.sidebar.write("**School:** PM SHRI KV BBK")
-st.sidebar.info("Built for Class 10 SST Board Exam Preparation. Good luck!")
+st.sidebar.info("Built for paadhai of a very imp sub . Good *uck!")
 
 # --- Distance Calculator ---
 def get_distance(lat1, lon1, lat2, lon2):
@@ -129,12 +129,42 @@ if "game_started" not in st.session_state:
     st.session_state.pending_lon = None
     st.session_state.guess_lat = None
     st.session_state.guess_lon = None
+    st.session_state.guess_name = None
     
     st.session_state.start_time = 0
     st.session_state.hint_used = False
     st.session_state.last_points = 0
     st.session_state.last_dist = 0
     st.session_state.last_time = 0
+    
+    st.session_state.question_style_pref = "CBSE Mixed (Locate & Identify)"
+    st.session_state.current_style = "Locate"
+    st.session_state.mcq_options = []
+
+def setup_round():
+    if st.session_state.idx >= len(st.session_state.q_list): return
+    loc = st.session_state.q_list[st.session_state.idx]
+    pref = st.session_state.question_style_pref
+    
+    if pref == "Locate & Label Only":
+        st.session_state.current_style = "Locate"
+    elif pref == "Identify Only":
+        st.session_state.current_style = "Identify"
+    else:
+        st.session_state.current_style = random.choice(["Locate", "Identify"])
+        
+    if st.session_state.current_style == "Identify":
+        # Create multiple choice options (1 correct, 3 random from the same category to be tricky)
+        same_cat = [l["name"] for l in LOCATIONS if l["category"] == loc["category"] and l["name"] != loc["name"]]
+        if len(same_cat) >= 3:
+            choices = random.sample(same_cat, 3)
+        else:
+            pool = [l["name"] for l in LOCATIONS if l["name"] != loc["name"]]
+            choices = random.sample(pool, 3)
+            
+        choices.append(loc["name"])
+        random.shuffle(choices)
+        st.session_state.mcq_options = choices
 
 def next_q():
     st.session_state.idx += 1
@@ -144,10 +174,13 @@ def next_q():
     st.session_state.pending_lon = None
     st.session_state.guess_lat = None
     st.session_state.guess_lon = None
+    st.session_state.guess_name = None
     st.session_state.start_time = time.time()
     
     if st.session_state.game_mode == "Local VS (Pass & Play)":
         st.session_state.current_player = 2 if st.session_state.current_player == 1 else 1
+        
+    setup_round()
 
 def reset_game():
     st.session_state.game_started = False
@@ -155,7 +188,7 @@ def reset_game():
     st.session_state.pending_lat = None
     st.session_state.pending_lon = None
 
-# THIS FIXES THE ZOOM SCORE BUG! Math only runs once when button is pressed.
+# Logic for Locate & Label
 def lock_location():
     st.session_state.guess_lat = st.session_state.pending_lat
     st.session_state.guess_lon = st.session_state.pending_lon
@@ -180,8 +213,31 @@ def lock_location():
     else:
         st.session_state.score += pts
         
-    # Save results to display without recalculating
     st.session_state.last_dist = dist
+    st.session_state.last_points = pts
+    st.session_state.last_time = time_taken
+
+# Logic for Identify
+def submit_identify_guess(opt):
+    st.session_state.guess_name = opt
+    st.session_state.guessed = True
+    
+    current_loc = st.session_state.q_list[st.session_state.idx]
+    time_taken = time.time() - st.session_state.start_time
+    
+    pts = 0
+    if opt == current_loc["name"]:
+        pts = 100  # Full points for correct identification
+        
+    if st.session_state.game_mode == "Time Attack (15s limit)" and time_taken > 15:
+        pts = 0
+        
+    if st.session_state.game_mode == "Local VS (Pass & Play)":
+        if st.session_state.current_player == 1: st.session_state.p1_score += pts
+        else: st.session_state.p2_score += pts
+    else:
+        st.session_state.score += pts
+        
     st.session_state.last_points = pts
     st.session_state.last_time = time_taken
 
@@ -191,14 +247,17 @@ st.title("🗺️ Class 10 SST Map Master")
 if not st.session_state.game_started:
     st.write("### Welcome! Configure your game:")
     
-    col1, col2 = st.columns(2)
+    col1, col2, col3 = st.columns(3)
     with col1:
         syllabus_area = st.selectbox("Select Syllabus Area:", ["All Topics (Mixed)", "History Only", "Geography Only"])
     with col2:
         game_mode = st.selectbox("Select Game Mode:", ["Standard (5 Questions)", "Unlimited Practice", "Time Attack (15s limit)", "Local VS (Pass & Play)"])
-    
+    with col3:
+        q_style = st.selectbox("Question Type:", ["CBSE Mixed (Locate & Identify)", "Locate & Label Only", "Identify Only"])
+        
     if st.button("Start Game", type="primary", use_container_width=True):
         st.session_state.game_mode = game_mode
+        st.session_state.question_style_pref = q_style
         
         if syllabus_area == "History Only":
             pool = [loc for loc in LOCATIONS if loc["category"] == "History"]
@@ -221,6 +280,7 @@ if not st.session_state.game_started:
         st.session_state.current_player = 1
         st.session_state.start_time = time.time()
         st.session_state.game_started = True
+        setup_round()
         st.rerun()
 
 # --- Active Game Logic ---
@@ -228,6 +288,7 @@ else:
     if st.session_state.idx < len(st.session_state.q_list):
         current_loc = st.session_state.q_list[st.session_state.idx]
         mode = st.session_state.game_mode
+        style = st.session_state.current_style
         
         col1, col2 = st.columns([3, 1])
         with col1:
@@ -239,16 +300,17 @@ else:
             else:
                 st.subheader(f"Question {st.session_state.idx + 1} of {len(st.session_state.q_list)}")
                 
-            # NEW CBSE BOARD STYLE QUESTION
-            st.markdown(f"### 📍 Identify & Plot: **{current_loc['clue']}**")
-            
-            # HINT SYSTEM
-            if st.session_state.hint_used:
-                st.info(f"💡 **Hint:** You are looking for **{current_loc['name']}**.")
-            elif not st.session_state.guessed:
-                if st.button("💡 Need a Hint?"):
-                    st.session_state.hint_used = True
-                    st.rerun()
+            if style == "Locate":
+                st.markdown(f"### 📍 Locate & Label: **{current_loc['clue']}**")
+                if st.session_state.hint_used:
+                    st.info(f"💡 **Hint:** You are looking for **{current_loc['name']}**.")
+                elif not st.session_state.guessed:
+                    if st.button("💡 Need a Hint?"):
+                        st.session_state.hint_used = True
+                        st.rerun()
+            else:
+                st.markdown(f"### 📍 Identify the feature marked on the map:")
+                st.markdown(f"**Clue:** {current_loc['clue']}")
             
         with col2:
             if mode == "Local VS (Pass & Play)":
@@ -257,19 +319,20 @@ else:
             else:
                 st.markdown(f"### Score: {st.session_state.score}")
         
-        if st.session_state.pending_lat and not st.session_state.guessed:
-            st.warning("📍 Point selected! Click below to confirm.")
-            st.button("🔒 Lock Location", on_click=lock_location, type="primary", use_container_width=True)
-        elif not st.session_state.guessed:
-            st.info("Click anywhere on the map to place your pointer.")
+        # --- UI for LOCATE mode ---
+        if style == "Locate":
+            if st.session_state.pending_lat and not st.session_state.guessed:
+                st.warning("📍 Point selected! Click below to confirm.")
+                st.button("🔒 Lock Location", on_click=lock_location, type="primary", use_container_width=True)
+            elif not st.session_state.guessed:
+                st.info("Click anywhere on the map to place your pointer.")
 
-        # --- Enhanced Map Logic ---
+        # --- MAP GENERATION ---
         m = folium.Map(location=[22.0, 79.0], zoom_start=4.5, min_zoom=4)
-        
         Fullscreen(position='topleft').add_to(m)
         MiniMap(toggle_display=True, position='bottomright').add_to(m)
         
-        # State Boundaries Overlay!
+        # State Boundaries Overlay
         folium.GeoJson(
             "https://gist.githubusercontent.com/jbrobst/56c13bbbf9d97d187fea01ca62ea5112/raw/e388c4cae20aa53cb5090210a42ebb9b765c0a36/india_states.geojson",
             name="State Boundaries",
@@ -283,20 +346,82 @@ else:
         ).add_to(m)
         folium.LayerControl().add_to(m)
         
-        if st.session_state.pending_lat and not st.session_state.guessed:
-            folium.Marker(
-                (st.session_state.pending_lat, st.session_state.pending_lon), 
-                tooltip="Pending Guess", 
-                icon=folium.Icon(color="blue", icon="pushpin")
-            ).add_to(m)
-        
-        if st.session_state.guessed:
-            actual_coords = (current_loc['lat'], current_loc['lon'])
-            guess_coords = (st.session_state.guess_lat, st.session_state.guess_lon)
+        # Draw Map Elements Based on Style
+        if style == "Locate":
+            if st.session_state.pending_lat and not st.session_state.guessed:
+                folium.Marker(
+                    (st.session_state.pending_lat, st.session_state.pending_lon), 
+                    tooltip="Pending Guess", 
+                    icon=folium.Icon(color="blue", icon="pushpin")
+                ).add_to(m)
             
-            folium.Marker(actual_coords, tooltip="Correct Location", icon=folium.Icon(color="green", icon="check")).add_to(m)
-            folium.Marker(guess_coords, tooltip="Your Locked Guess", icon=folium.Icon(color="red", icon="remove")).add_to(m)
-            folium.PolyLine([actual_coords, guess_coords], color="blue", weight=2, dash_array="5").add_to(m)
-        
-        # added returned_objects=["last_clicked"] to stop zooming from lagging the app
-        map_data =
+            if st.session_state.guessed:
+                actual_coords = (current_loc['lat'], current_loc['lon'])
+                guess_coords = (st.session_state.guess_lat, st.session_state.guess_lon)
+                folium.Marker(actual_coords, tooltip="Correct Location", icon=folium.Icon(color="green", icon="check")).add_to(m)
+                folium.Marker(guess_coords, tooltip="Your Locked Guess", icon=folium.Icon(color="red", icon="remove")).add_to(m)
+                folium.PolyLine([actual_coords, guess_coords], color="blue", weight=2, dash_array="5").add_to(m)
+                
+            map_data = st_folium(m, width=1200, height=500, key=f"map_{st.session_state.idx}_{st.session_state.guessed}", returned_objects=["last_clicked"])
+            
+            if map_data and map_data.get("last_clicked") and not st.session_state.guessed:
+                new_lat = map_data["last_clicked"]["lat"]
+                new_lon = map_data["last_clicked"]["lng"]
+                if st.session_state.pending_lat != new_lat or st.session_state.pending_lon != new_lon:
+                    st.session_state.pending_lat = new_lat
+                    st.session_state.pending_lon = new_lon
+                    st.rerun()
+                    
+        elif style == "Identify":
+            # For Identify, show the correct location permanently as a red question mark
+            folium.Marker(
+                (current_loc['lat'], current_loc['lon']), 
+                tooltip="Identify this feature!", 
+                icon=folium.Icon(color="red", icon="question-sign")
+            ).add_to(m)
+            
+            # Disable click returns to prevent lag in MCQ mode
+            st_folium(m, width=1200, height=500, key=f"map_{st.session_state.idx}", returned_objects=[])
+
+        # --- RESULTS & MCQ BUTTONS ---
+        if not st.session_state.guessed and style == "Identify":
+            st.write("### What is the name of this location?")
+            cols = st.columns(4)
+            for i, opt in enumerate(st.session_state.mcq_options):
+                cols[i].button(opt, on_click=submit_identify_guess, args=(opt,), use_container_width=True)
+
+        if st.session_state.guessed:
+            pts = st.session_state.last_points
+            time_taken = st.session_state.last_time
+            
+            if mode == "Time Attack (15s limit)" and time_taken > 15:
+                st.error(f"⏰ Time's up! You took {time_taken:.1f} seconds. (0 points)")
+            else:
+                if style == "Locate":
+                    dist = st.session_state.last_dist
+                    st.info(f"You were **{int(dist)} km** away! Earned **{pts} points**.")
+                    st.success(f"✅ The exact location was **{current_loc['name']}**.")
+                elif style == "Identify":
+                    if st.session_state.guess_name == current_loc["name"]:
+                        st.success(f"✅ Correct! It is **{current_loc['name']}**. Earned {pts} points in {time_taken:.1f}s.")
+                    else:
+                        st.error(f"❌ Incorrect. You chose {st.session_state.guess_name}, but the correct answer was **{current_loc['name']}**. (0 points)")
+                        
+            st.button("Next Question", on_click=next_q, type="primary")
+
+    else:
+        st.balloons()
+        if st.session_state.game_mode == "Local VS (Pass & Play)":
+            st.success("🎉 Game Over!")
+            st.write(f"### Player 1: {st.session_state.p1_score} | Player 2: {st.session_state.p2_score}")
+            if st.session_state.p1_score > st.session_state.p2_score:
+                st.write("## 🔵 Player 1 Wins!")
+            elif st.session_state.p2_score > st.session_state.p1_score:
+                st.write("## 🔴 Player 2 Wins!")
+            else:
+                st.write("## 🤝 It's a Tie!")
+        else:
+            max_score = len(st.session_state.q_list) * 100
+            st.success(f"🎉 Game Over! Final Score: {st.session_state.score} / {max_score}")
+            
+        st.button("Return to Main Menu", on_click=reset_game)
