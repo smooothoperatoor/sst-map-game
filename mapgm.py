@@ -22,11 +22,9 @@ if not os.path.exists(IMAGE_FILE):
 
 # --- Distance & Projection Calculator for Static Map ---
 def lat_lon_to_pixels(lat, lon, img_width, img_height):
-    # CALIBRATED SPECIFICALLY FOR image_ae6a77.jpg
-    lon_min = 60.5  # Left edge of the image
-    lon_max = 106.0 # Right edge of the image
-    lat_max = 35.5  # Top edge of the image
-    lat_min = 6.0   # Bottom edge of the image
+    # Calibrated edges based specifically on your map's borders
+    lon_min, lon_max = 61.0, 105.0 
+    lat_min, lat_max = 6.0, 37.0  
     
     x_pct = (lon - lon_min) / (lon_max - lon_min)
     y_pct = (lat_max - lat) / (lat_max - lat_min)
@@ -38,7 +36,6 @@ def get_pixel_distance(x1, y1, x2, y2):
 
 # --- CBSE Board Exam Formatted Locations ---
 LOCATIONS = [
-    # --- HISTORY ---
     {"name": "Amritsar", "clue": "The place where the Jallianwala Bagh incident took place.", "category": "History", "lat": 31.6340, "lon": 74.8723},
     {"name": "Chauri Chaura", "clue": "The place where the Non-Cooperation Movement was called off.", "category": "History", "lat": 26.6427, "lon": 83.5855},
     {"name": "Dandi", "clue": "The place associated with the breaking of the Salt Law.", "category": "History", "lat": 20.8872, "lon": 72.8420},
@@ -48,8 +45,6 @@ LOCATIONS = [
     {"name": "Nagpur", "clue": "The city where the Indian National Congress Session was held in December 1920.", "category": "History", "lat": 21.1458, "lon": 79.0882},
     {"name": "Madras", "clue": "The city where the Indian National Congress Session was held in 1927.", "category": "History", "lat": 13.0827, "lon": 80.2707},
     {"name": "Calcutta", "clue": "The city where the Indian National Congress Session was held in September 1920.", "category": "History", "lat": 22.5726, "lon": 88.3639},
-
-    # --- GEOGRAPHY ---
     {"name": "Salal Dam", "clue": "A major dam located in Jammu and Kashmir.", "category": "Geography", "lat": 33.1517, "lon": 74.8055},
     {"name": "Bhakra Nangal Dam", "clue": "A major dam located on the border of Punjab and Himachal Pradesh.", "category": "Geography", "lat": 31.4093, "lon": 76.3204},
     {"name": "Tehri Dam", "clue": "A major dam located in Uttarakhand.", "category": "Geography", "lat": 30.3789, "lon": 78.4800},
@@ -58,47 +53,39 @@ LOCATIONS = [
     {"name": "Hirakud Dam", "clue": "A major dam located in Odisha.", "category": "Geography", "lat": 21.5273, "lon": 83.8741},
     {"name": "Nagarjuna Sagar Dam", "clue": "A major dam located on the border of Telangana and Andhra Pradesh.", "category": "Geography", "lat": 16.5768, "lon": 79.3134},
     {"name": "Tungabhadra Dam", "clue": "A major dam located in Karnataka.", "category": "Geography", "lat": 15.2447, "lon": 76.3314},
-    
     {"name": "Mayurbhanj", "clue": "An iron ore mine located in Odisha.", "category": "Geography", "lat": 21.9333, "lon": 86.7333},
     {"name": "Durg", "clue": "An iron ore mine located in Chhattisgarh.", "category": "Geography", "lat": 21.1904, "lon": 81.2849},
     {"name": "Bailadila", "clue": "An iron ore mine located in southern Chhattisgarh.", "category": "Geography", "lat": 18.7303, "lon": 81.2335},
     {"name": "Bellary", "clue": "An iron ore mine located in Karnataka.", "category": "Geography", "lat": 15.1394, "lon": 76.9214},
     {"name": "Kudremukh", "clue": "An iron ore mine located in the Western Ghats of Karnataka.", "category": "Geography", "lat": 13.2505, "lon": 75.2507},
-    
     {"name": "Raniganj", "clue": "A major coal mine located in West Bengal.", "category": "Geography", "lat": 23.6153, "lon": 87.1332},
     {"name": "Bokaro", "clue": "A major coal mine located in Jharkhand.", "category": "Geography", "lat": 23.7787, "lon": 85.9786},
     {"name": "Talcher", "clue": "A major coal mine located in Odisha.", "category": "Geography", "lat": 20.9502, "lon": 85.2262},
     {"name": "Neyveli", "clue": "A major lignite coal mine located in Tamil Nadu.", "category": "Geography", "lat": 11.5956, "lon": 79.4883},
-    
     {"name": "Digboi", "clue": "The oldest oil field in India, located in Assam.", "category": "Geography", "lat": 27.3879, "lon": 95.6315},
     {"name": "Naharkatia", "clue": "An oil field located in Assam.", "category": "Geography", "lat": 27.2797, "lon": 95.3414},
     {"name": "Mumbai High", "clue": "An offshore oil field located in the Arabian Sea.", "category": "Geography", "lat": 19.3873, "lon": 71.3283},
     {"name": "Bassien", "clue": "An offshore oil field located near Mumbai High.", "category": "Geography", "lat": 19.3516, "lon": 72.0305},
     {"name": "Kalol", "clue": "An oil field located in Gujarat.", "category": "Geography", "lat": 23.2384, "lon": 72.4975},
     {"name": "Ankleshwar", "clue": "A major oil field located in Gujarat.", "category": "Geography", "lat": 21.6264, "lon": 73.0152},
-    
     {"name": "Namrup", "clue": "A thermal power plant located in Assam.", "category": "Geography", "lat": 27.1859, "lon": 95.3400},
     {"name": "Singrauli", "clue": "A thermal power plant located in Madhya Pradesh.", "category": "Geography", "lat": 24.1953, "lon": 82.6841},
     {"name": "Ramagundam", "clue": "A thermal power plant located in Telangana.", "category": "Geography", "lat": 18.7618, "lon": 79.4842},
-    
     {"name": "Narora", "clue": "A nuclear power plant located in Uttar Pradesh.", "category": "Geography", "lat": 28.1963, "lon": 78.3846},
     {"name": "Kakrapara", "clue": "A nuclear power plant located in Gujarat.", "category": "Geography", "lat": 21.2336, "lon": 73.3486},
     {"name": "Tarapur", "clue": "A nuclear power plant located in Maharashtra.", "category": "Geography", "lat": 19.8291, "lon": 72.6586},
     {"name": "Kalpakkam", "clue": "A nuclear power plant located in Tamil Nadu.", "category": "Geography", "lat": 12.5562, "lon": 80.1751},
-    
     {"name": "Mumbai", "clue": "A major cotton textile center in Maharashtra.", "category": "Geography", "lat": 19.0760, "lon": 72.8777},
     {"name": "Indore", "clue": "A major cotton textile center in Madhya Pradesh.", "category": "Geography", "lat": 22.7196, "lon": 75.8577},
     {"name": "Surat", "clue": "A major cotton textile center in Gujarat.", "category": "Geography", "lat": 21.1702, "lon": 72.8311},
     {"name": "Kanpur", "clue": "A major cotton textile center in Uttar Pradesh.", "category": "Geography", "lat": 26.4499, "lon": 80.3319},
     {"name": "Coimbatore", "clue": "A major cotton textile center in Tamil Nadu.", "category": "Geography", "lat": 11.0168, "lon": 76.9558},
-    
     {"name": "Durgapur", "clue": "An iron and steel plant located in West Bengal.", "category": "Geography", "lat": 23.5204, "lon": 87.3119},
     {"name": "Bokaro", "clue": "An iron and steel plant located in Jharkhand.", "category": "Geography", "lat": 23.7787, "lon": 85.9786},
     {"name": "Jamshedpur", "clue": "An iron and steel plant located in Jharkhand (Tata Steel).", "category": "Geography", "lat": 22.8046, "lon": 86.2029},
     {"name": "Bhilai", "clue": "An iron and steel plant located in Chhattisgarh.", "category": "Geography", "lat": 21.1938, "lon": 81.3509},
     {"name": "Vijayanagar", "clue": "An iron and steel plant located in Karnataka.", "category": "Geography", "lat": 15.1925, "lon": 76.6669},
     {"name": "Salem", "clue": "An iron and steel plant located in Tamil Nadu.", "category": "Geography", "lat": 11.6643, "lon": 78.1460},
-    
     {"name": "Noida", "clue": "A Software Technology Park located in Uttar Pradesh.", "category": "Geography", "lat": 28.5355, "lon": 77.3910},
     {"name": "Gandhinagar", "clue": "A Software Technology Park located in Gujarat.", "category": "Geography", "lat": 23.2156, "lon": 72.6369},
     {"name": "Mumbai", "clue": "A Software Technology Park located in Maharashtra.", "category": "Geography", "lat": 19.0760, "lon": 72.8777},
@@ -107,7 +94,6 @@ LOCATIONS = [
     {"name": "Bengaluru", "clue": "A Software Technology Park located in Karnataka.", "category": "Geography", "lat": 12.9716, "lon": 77.5946},
     {"name": "Chennai", "clue": "A Software Technology Park located in Tamil Nadu.", "category": "Geography", "lat": 13.0827, "lon": 80.2707},
     {"name": "Thiruvananthapuram", "clue": "A Software Technology Park located in Kerala.", "category": "Geography", "lat": 8.5241, "lon": 76.9366},
-    
     {"name": "Kandla", "clue": "A major seaport located in Gujarat.", "category": "Geography", "lat": 23.0183, "lon": 70.2227},
     {"name": "Mumbai Port", "clue": "A major seaport located in Maharashtra.", "category": "Geography", "lat": 18.9667, "lon": 72.8333},
     {"name": "Marmagao", "clue": "A major seaport located in Goa.", "category": "Geography", "lat": 15.4052, "lon": 73.8016},
@@ -118,7 +104,6 @@ LOCATIONS = [
     {"name": "Visakhapatnam", "clue": "The deepest landlocked seaport located in Andhra Pradesh.", "category": "Geography", "lat": 17.6868, "lon": 83.2185},
     {"name": "Paradip", "clue": "A major seaport located in Odisha.", "category": "Geography", "lat": 20.2642, "lon": 86.6710},
     {"name": "Haldia", "clue": "A major riverine seaport located in West Bengal.", "category": "Geography", "lat": 22.0257, "lon": 88.0583},
-    
     {"name": "Amritsar (Raja Sansi)", "clue": "An international airport located in Punjab.", "category": "Geography", "lat": 31.7096, "lon": 74.7973},
     {"name": "Delhi (Indira Gandhi)", "clue": "An international airport located in the National Capital.", "category": "Geography", "lat": 28.5562, "lon": 77.1000},
     {"name": "Mumbai (Chhatrapati Shivaji)", "clue": "An international airport located in Maharashtra.", "category": "Geography", "lat": 19.0896, "lon": 72.8656},
@@ -252,8 +237,15 @@ else:
         mode = st.session_state.game_mode
         style = st.session_state.current_style
         
-        # Base Image Setup
+        # --- THE FIX: RESIZE IMAGE TO NATIVE 1:1 RESOLUTION ---
         base_img = Image.open(IMAGE_FILE).convert("RGB")
+        original_w, original_h = base_img.size
+        
+        # Lock width at 850px to prevent frontend scaling drift
+        new_w = 850
+        new_h = int(850 * (original_h / original_w))
+        base_img = base_img.resize((new_w, new_h), Image.Resampling.LANCZOS)
+        
         img_width, img_height = base_img.size
         actual_x, actual_y = lat_lon_to_pixels(current_loc['lat'], current_loc['lon'], img_width, img_height)
         draw = ImageDraw.Draw(base_img)
@@ -287,21 +279,19 @@ else:
         # --- LOCATE MODE (Interactive Map) ---
         if style == "Locate":
             if not st.session_state.guessed:
-                # Draw the pending dot if they clicked
                 if st.session_state.pending_x:
                     draw.ellipse((st.session_state.pending_x - 8, st.session_state.pending_y - 8, 
                                   st.session_state.pending_x + 8, st.session_state.pending_y + 8), fill="blue", outline="white", width=2)
                     st.warning("📍 Point selected! Click below to confirm.")
                     
-                    # Logic for Locking Location
                     if st.button("🔒 Lock Location", type="primary", use_container_width=True):
                         st.session_state.guessed = True
                         dist = get_pixel_distance(st.session_state.pending_x, st.session_state.pending_y, actual_x, actual_y)
                         
-                        # EXAM GRADING SYSTEM (Lenient)
-                        if dist < 60: pts = 100 # Broad full marks zone!
-                        elif dist < 120: pts = 80
-                        elif dist < 200: pts = 50
+                        # EXAM GRADING SYSTEM (Lenient - 50 pixel radius)
+                        if dist < 50: pts = 100 
+                        elif dist < 100: pts = 80
+                        elif dist < 170: pts = 50
                         else: pts = 0
                         
                         time_taken = time.time() - st.session_state.start_time
@@ -319,10 +309,9 @@ else:
                 else:
                     st.info("Click anywhere on the map to place your pointer.")
 
-                # Display the clickable static map
-                value = streamlit_image_coordinates(base_img, key=f"map_click_{st.session_state.idx}", use_column_width=True)
+                # We removed use_column_width=True to fix the screen scaling offset bug!
+                value = streamlit_image_coordinates(base_img, key=f"map_click_{st.session_state.idx}")
                 
-                # Update pending coordinates when clicked
                 if value:
                     if st.session_state.pending_x != value["x"] or st.session_state.pending_y != value["y"]:
                         st.session_state.pending_x = value["x"]
@@ -331,23 +320,18 @@ else:
             
             else:
                 # Results View for Locate
-                # 1. Draw "Full Marks" leniency zone
-                draw.ellipse((actual_x - 60, actual_y - 60, actual_x + 60, actual_y + 60), outline="green", width=3)
-                # 2. Draw actual exact location
+                draw.ellipse((actual_x - 50, actual_y - 50, actual_x + 50, actual_y + 50), outline="green", width=3)
                 draw.ellipse((actual_x - 6, actual_y - 6, actual_x + 6, actual_y + 6), fill="green")
-                # 3. Draw user guess
                 draw.ellipse((st.session_state.pending_x - 8, st.session_state.pending_y - 8, 
                               st.session_state.pending_x + 8, st.session_state.pending_y + 8), fill="red", outline="white", width=2)
-                # 4. Draw connecting line
                 draw.line((st.session_state.pending_x, st.session_state.pending_y, actual_x, actual_y), fill="black", width=3)
                 
-                st.image(base_img, use_container_width=True)
+                st.image(base_img)
 
         # --- IDENTIFY MODE (Static Display) ---
         elif style == "Identify":
-            # Draw the mystery point
             draw.ellipse((actual_x - 12, actual_y - 12, actual_x + 12, actual_y + 12), fill="red", outline="black", width=3)
-            st.image(base_img, use_container_width=True)
+            st.image(base_img)
             
             if not st.session_state.guessed:
                 st.write("### What is the name of this location?")
