@@ -20,14 +20,16 @@ if not os.path.exists(IMAGE_FILE):
     st.error(f"⚠️ Image file '{IMAGE_FILE}' not found! Please ensure it is in the same folder as this script.")
     st.stop()
 
-# --- Distance & Projection Calculator for Static Map ---
+# --- Lambert Conical Projection Calculator (Calibrated to Map Border Ticks) ---
 def lat_lon_to_pixels(lat, lon, img_width, img_height):
-    # Calibrated edges based specifically on your map's borders
-    lon_min, lon_max = 61.0, 105.0 
-    lat_min, lat_max = 6.0, 37.0  
+    # 1. Calculate vertical position with conical parallel curvature
+    y_pct = 0.445 + (23.5 - lat) * 0.0273 - 0.00014 * ((lon - 82.0) ** 2)
     
-    x_pct = (lon - lon_min) / (lon_max - lon_min)
-    y_pct = (lat_max - lat) / (lat_max - lat_min)
+    # 2. Interpolate straight converging meridians between top border (36.8°N) and bottom border (5.3°N)
+    x_top = 0.078 + (lon - 60.0) * 0.01864
+    x_bot = 0.054 + (lon - 64.0) * 0.02385
+    y_frac = (y_pct - 0.045) / (0.928 - 0.045)
+    x_pct = x_top + (x_bot - x_top) * y_frac
     
     return int(x_pct * img_width), int(y_pct * img_height)
 
@@ -112,6 +114,9 @@ LOCATIONS = [
     {"name": "Hyderabad (Rajiv Gandhi)", "clue": "An international airport located in Telangana.", "category": "Geography", "lat": 17.2403, "lon": 78.4294}
 ]
 
+# --- Radius of the "Full Marks Zone" in pixels ---
+FULL_MARKS_RADIUS = 25
+
 # --- Game State Initialization ---
 if "game_started" not in st.session_state:
     st.session_state.game_started = False
@@ -175,7 +180,6 @@ def reset_game():
     st.session_state.pending_x = None
     st.session_state.pending_y = None
 
-# --- Logic for Identify ---
 def submit_identify_guess(opt):
     st.session_state.guess_name = opt
     st.session_state.guessed = True
@@ -237,11 +241,9 @@ else:
         mode = st.session_state.game_mode
         style = st.session_state.current_style
         
-        # --- THE FIX: RESIZE IMAGE TO NATIVE 1:1 RESOLUTION ---
+        # Resize image to 850px width for 1:1 mouse coordinate tracking
         base_img = Image.open(IMAGE_FILE).convert("RGB")
         original_w, original_h = base_img.size
-        
-        # Lock width at 850px to prevent frontend scaling drift
         new_w = 850
         new_h = int(850 * (original_h / original_w))
         base_img = base_img.resize((new_w, new_h), Image.Resampling.LANCZOS)
@@ -280,18 +282,18 @@ else:
         if style == "Locate":
             if not st.session_state.guessed:
                 if st.session_state.pending_x:
-                    draw.ellipse((st.session_state.pending_x - 8, st.session_state.pending_y - 8, 
-                                  st.session_state.pending_x + 8, st.session_state.pending_y + 8), fill="blue", outline="white", width=2)
+                    draw.ellipse((st.session_state.pending_x - 6, st.session_state.pending_y - 6, 
+                                  st.session_state.pending_x + 6, st.session_state.pending_y + 6), fill="blue", outline="white", width=2)
                     st.warning("📍 Point selected! Click below to confirm.")
                     
                     if st.button("🔒 Lock Location", type="primary", use_container_width=True):
                         st.session_state.guessed = True
                         dist = get_pixel_distance(st.session_state.pending_x, st.session_state.pending_y, actual_x, actual_y)
                         
-                        # EXAM GRADING SYSTEM (Lenient - 50 pixel radius)
-                        if dist < 50: pts = 100 
-                        elif dist < 100: pts = 80
-                        elif dist < 170: pts = 50
+                        # TIGHTER EXAM GRADING SYSTEM (25px full marks zone)
+                        if dist <= FULL_MARKS_RADIUS: pts = 100 
+                        elif dist <= 55: pts = 80
+                        elif dist <= 90: pts = 50
                         else: pts = 0
                         
                         time_taken = time.time() - st.session_state.start_time
@@ -309,7 +311,6 @@ else:
                 else:
                     st.info("Click anywhere on the map to place your pointer.")
 
-                # We removed use_column_width=True to fix the screen scaling offset bug!
                 value = streamlit_image_coordinates(base_img, key=f"map_click_{st.session_state.idx}")
                 
                 if value:
@@ -319,18 +320,19 @@ else:
                         st.rerun()
             
             else:
-                # Results View for Locate
-                draw.ellipse((actual_x - 50, actual_y - 50, actual_x + 50, actual_y + 50), outline="green", width=3)
-                draw.ellipse((actual_x - 6, actual_y - 6, actual_x + 6, actual_y + 6), fill="green")
-                draw.ellipse((st.session_state.pending_x - 8, st.session_state.pending_y - 8, 
-                              st.session_state.pending_x + 8, st.session_state.pending_y + 8), fill="red", outline="white", width=2)
-                draw.line((st.session_state.pending_x, st.session_state.pending_y, actual_x, actual_y), fill="black", width=3)
+                # Results View for Locate (25px green ring)
+                r = FULL_MARKS_RADIUS
+                draw.ellipse((actual_x - r, actual_y - r, actual_x + r, actual_y + r), outline="green", width=3)
+                draw.ellipse((actual_x - 5, actual_y - 5, actual_x + 5, actual_y + 5), fill="green")
+                draw.ellipse((st.session_state.pending_x - 6, st.session_state.pending_y - 6, 
+                              st.session_state.pending_x + 6, st.session_state.pending_y + 6), fill="red", outline="white", width=2)
+                draw.line((st.session_state.pending_x, st.session_state.pending_y, actual_x, actual_y), fill="black", width=2)
                 
                 st.image(base_img)
 
         # --- IDENTIFY MODE (Static Display) ---
         elif style == "Identify":
-            draw.ellipse((actual_x - 12, actual_y - 12, actual_x + 12, actual_y + 12), fill="red", outline="black", width=3)
+            draw.ellipse((actual_x - 10, actual_y - 10, actual_x + 10, actual_y + 10), fill="red", outline="black", width=3)
             st.image(base_img)
             
             if not st.session_state.guessed:
@@ -350,27 +352,4 @@ else:
                 if style == "Locate":
                     st.info(f"Earned **{pts} points**.")
                     if pts == 100: st.success("🎯 Awesome! You hit the full marks zone (green circle)!")
-                    elif pts > 0: st.warning("👍 Good, but you could be slightly more accurate.")
-                    else: st.error("❌ Too far away!")
-                    st.write(f"The exact location was **{current_loc['name']}**.")
-                elif style == "Identify":
-                    if st.session_state.guess_name == current_loc["name"]:
-                        st.success(f"✅ Correct! It is **{current_loc['name']}**. Earned {pts} points in {time_taken:.1f}s.")
-                    else:
-                        st.error(f"❌ Incorrect. You chose {st.session_state.guess_name}, but the correct answer was **{current_loc['name']}**. (0 points)")
-                        
-            st.button("Next Question", on_click=next_q, type="primary")
-
-    else:
-        st.balloons()
-        if st.session_state.game_mode == "Local VS (Pass & Play)":
-            st.success("🎉 Exam Over!")
-            st.write(f"### Player 1: {st.session_state.p1_score} | Player 2: {st.session_state.p2_score}")
-            if st.session_state.p1_score > st.session_state.p2_score: st.write("## 🔵 Player 1 Wins!")
-            elif st.session_state.p2_score > st.session_state.p1_score: st.write("## 🔴 Player 2 Wins!")
-            else: st.write("## 🤝 It's a Tie!")
-        else:
-            max_score = len(st.session_state.q_list) * 100
-            st.success(f"🎉 Exam Over! Final Score: {st.session_state.score} / {max_score}")
-            
-        st.button("Return to Main Menu", on_click=reset_game)
+                    elif pts >
